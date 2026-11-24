@@ -1,0 +1,7 @@
+Model_1,Model_2,DM_Statistic,P_Value,Significant
+Naive,ARIMAX,3.6238,0.0004,Yes
+Naive,SARIMAX,3.6321,0.0004,Yes
+Naive,Prophet (Anchored),0.3972,0.692,No
+ARIMAX,SARIMAX,-0.1779,0.8591,No
+ARIMAX,Prophet (Anchored),-1.4856,0.1403,No
+SARIMAX,Prophet (Anchored),-1.4488,0.1503,No
