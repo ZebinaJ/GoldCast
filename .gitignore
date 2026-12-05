@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -43,3 +43,16 @@ Thumbs.db
 # Streamlit & runtime cache
 .streamlit/
 data/live_demo/
+
+# Temporary audit / helper files
+goldcast_*.md
+step3_context.md
+output_lengkap_bab4.txt
+project_code_bundle.txt
+buat_bundle.py
+export_code.py
+prepare_notebook_sources.py
+dump_step3.py
+verify_step1.py
+build_clean_nb2.py
+apply_step3.py
