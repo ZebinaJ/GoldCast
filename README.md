@@ -1,107 +1,99 @@
 # GoldCast
 
-**GoldCast** is a reproducible time-series research repository and Streamlit prototype accompanying the study *"Analisis Komparatif Model ARIMAX, SARIMAX, dan Prophet dalam Prediksi Harga Emas Harian Berbasis Variabel Makroekonomi"* (DSI: Jurnal Data Science Indonesia).
+**GoldCast** adalah repositori penelitian dan prototipe aplikasi web berbasis Streamlit untuk tugas akhir skripsi berjudul *"Analisis Komparatif Model ARIMAX, SARIMAX, dan Prophet dalam Prediksi Harga Emas Berbasis Variabel Makroekonomi"* (Program Studi Sains Data, Fakultas Teknologi dan Desain, Universitas Bunda Mulia).
 
-The study evaluates **ARIMAX**, **SARIMAX**, and **Prophet (Anchored)** against **Naive Baseline** and **Univariate ARIMA** under a rigorous two-phase walk-forward **conditional prediction (*nowcasting*)** framework ($H = 1$) conditioned on contemporaneous daily macroeconomic indicators: the US Dollar Index (**DXY**), CBOE Volatility Index (**VIX**), and US 10-Year Treasury Yield (**TNX**).
+Penelitian ini membandingkan kinerja model **ARIMAX**, **SARIMAX**, dan **Prophet** terhadap dua pembanding dasar (**Naive Baseline** dan **ARIMA Univariat**) dalam memprediksi harga penutupan emas harian (*Gold Futures* COMEX, `GC=F`) bersyarat pada indikator makroekonomi hari yang sama (*nowcasting*, $H = 1$), yaitu *US Dollar Index* (**DXY**), *CBOE Volatility Index* (**VIX**), dan *US 10-Year Treasury Yield* (**TNX**).
 
 ---
 
-## Key Research Findings (Locked Snapshot: 4 Jan 2016 - 19 Nov 2026)
+## Ringkasan Metodologi dan Hasil Utama
 
-- **Dataset ($N = 2,744$ trading days):**
-  - **Phase 1 ($n = 2,635$):** Chronological 80:20 split into Train ($n = 2,108$; 4 Jan 2016 - 15 May 2024) and Test ($n = 527$; 16 May 2024 - 17 Jun 2026). All prerequisite tests (ADF, KPSS, VIF), BIC order selection, and `RobustScaler` parameters are strictly estimated on Phase 1 Train only.
-  - **Phase 2 Hold-out ($n = 109$):** Out-of-sample stability check (18 Jun 2026 - 19 Nov 2026) with locked model orders and hyperparameters.
-- **Model Selection & Weekly Seasonality:** Pure BIC selection without deterministic drift ($c = 0$) rejects weekly seasonality ($m = 5$), causing `SARIMAX(0,1,1)(0,0,0,5)` to collapse identically into `ARIMAX(0,1,1)` (`BIC = 17,030.92`, down `487.26` points vs. univariate `ARIMA(0,1,0)`).
-- **Parsimonious Selected Model:** Dropping statistically insignificant linear `VIX` ($p = 0.6492$) based on training-set HAC inference reduces BIC to `17,023.79` while preserving virtually identical out-of-sample accuracy. **ARIMAX(0,1,1) with 2 variables (`DXY`, `TNX`)** is selected as the final parsimonious specification deployed in `app/app.py`.
+- **Dataset Terkunci (4 Januari 2016 - 19 November 2026; $N = 2.744$ hari perdagangan):**
+  - **Fase 1 ($n = 2.635$):** Dibagi secara kronologis 80:20 menjadi Data Latih ($n = 2.108$; 4 Januari 2016 - 15 Mei 2024) dan Data Uji ($n = 527$; 16 Mei 2024 - 17 Juni 2026). Seluruh uji prasyarat (ADF, VIF, korelasi Pearson), seleksi orde BIC, dan normalisasi `RobustScaler` dilakukan murni pada Data Latih Fase 1 untuk mencegah kebocoran data (*data leakage*).
+  - **Hold-out Fase 2 ($n = 109$):** Pengujian kestabilan pada data baru periode 18 Juni 2026 - 19 November 2026 dengan orde dan *hyperparameter* terkunci.
+- **Seleksi Model dan Penolakan Musiman Mingguan:** Seleksi otomatis berbasis BIC tanpa *drift* ($c = 0$) menolak komponen musiman mingguan ($m = 5$), sehingga `SARIMAX(0,1,1)(0,0,0,5)` mengerucut identik dengan `ARIMAX(0,1,1)` (`BIC = 17.030,92`), jauh lebih rendah dibandingkan `ARIMA(0,1,0)` univariat (`BIC = 17.518,18`).
+- **Model Terpilih (*Parsimony*):** Karena variabel `VIX` tidak berpengaruh signifikan secara statistik pada data latih ($p = 0,6492$) dan penghapusannya menurunkan BIC menjadi `17.023,79` dengan akurasi luar-sampel yang praktis setara, spesifikasi ringkas **ARIMAX(0,1,1) dua variabel (`DXY` dan `TNX`)** ditetapkan sebagai model terpilih dan diimplementasikan ke dalam prototipe aplikasi web `app/app.py`.
 
-### Out-of-Sample Evaluation Summary
+### Ringkasan Evaluasi Luar-Sampel (*Walk-Forward Expanding Window*)
 
-| Phase | Model | MAE (USD) | RMSE (USD) | MAPE (%) | Theil's U | DA (%) | CW / DM-HLN vs. Naive |
+| Fase Evaluasi | Model | MAE (USD) | RMSE (USD) | MAPE (%) | $R^2$ | Uji DM vs Naive | *White Noise* (Ljung-Box) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Phase 1 Test** ($n = 527$) | Naive / ARIMA(0,1,0) Univ | 38.31 | 60.61 | 1.04 | 1.0000 | - | Baseline |
-| | ARIMAX(0,1,1) 3-Var (`DXY, VIX, TNX`) | 36.68 | 58.89 | 0.99 | 0.9715 | 63.88* | $p < 0.001$ / $p_{\text{Holm}} < 0.001$ |
-| | **ARIMAX(0,1,1) 2-Var (`DXY, TNX`)** | **36.67** | **58.89** | **0.99** | **0.9716** | **63.50*** | **$p < 0.001$ / $p_{\text{Holm}} < 0.001$** |
-| | Prophet (Anchored, Optuna) | 37.02 | 60.41 | 1.01 | 0.9966 | 59.13 | - / $p_{\text{Holm}} = 1.0000$ |
-| **Phase 2 Hold-out** ($n = 109$) | Naive / ARIMA(0,1,0) Univ | 46.11 | 60.06 | 1.10 | 1.0000 | - | Baseline |
-| | ARIMAX(0,1,1) 3-Var (`DXY, VIX, TNX`) | 43.75 | 56.90 | 1.04 | 0.9473 | 62.96* | $p < 0.001$ / $p_{\text{Holm}} = 0.0022$ |
-| | **ARIMAX(0,1,1) 2-Var (`DXY, TNX`)** | **43.87** | **57.10** | **1.05** | **0.9507** | **62.04*** | **$p < 0.001$ / $p_{\text{Holm}} = 0.0037$** |
-| | Prophet (Anchored, Optuna) | 45.14 | 59.26 | 1.08 | 0.9866 | 61.11* | - / $p_{\text{Holm}} = 0.6920$ |
-
-> *Notes:* `SARIMAX(0,1,1)(0,0,0,5)` produces identical results to `ARIMAX(0,1,1) 3-Var`. Empirical 95% prediction intervals calibrated on Phase 1 Test achieve `PICP = 93.58%` (`Kupiec p = 0.5132`) for `ARIMAX(0,1,1) 2-Var` on Phase 2 Hold-out.
+| **Data Uji Fase 1** ($n = 527$) | Naive Baseline / ARIMA(0,1,0) Univariat | 38,31 | 60,61 | 1,04 | 0,9951 | Pembanding | Terpenuhi ($p = 0,1682$) |
+| | ARIMAX(0,1,1) 3 Variabel / SARIMAX(0,1,1)(0,0,0,5) | 36,68 | 58,89 | 0,99 | 0,9954 | Signifikan ($p < 0,001$) | Terpenuhi ($p = 0,1109$) |
+| | **ARIMAX(0,1,1) 2 Variabel (`DXY`, `TNX`)** | **36,67** | **58,89** | **0,99** | **0,9954** | **Signifikan ($p < 0,001$)** | **Terpenuhi ($p = 0,1104$)** |
+| | Prophet (Optimasi Optuna + Penjangkaran Harian) | 37,02 | 60,41 | 1,01 | 0,9951 | Tidak signifikan ($p = 0,8820$) | Tidak terpenuhi ($p = 0,0059$) |
+| **Hold-out Fase 2** ($n = 109$) | Naive Baseline / ARIMA(0,1,0) Univariat | 46,11 | 60,06 | 1,10 | 0,9176 | Pembanding | Terpenuhi ($p = 0,9737$) |
+| | ARIMAX(0,1,1) 3 Variabel / SARIMAX(0,1,1)(0,0,0,5) | 43,75 | 56,90 | 1,04 | 0,9260 | Signifikan ($p < 0,001$) | Terpenuhi ($p = 0,9800$) |
+| | **ARIMAX(0,1,1) 2 Variabel (`DXY`, `TNX`)** | **43,87** | **57,10** | **1,05** | **0,9255** | **Signifikan ($p < 0,001$)** | **Terpenuhi ($p = 0,9837$)** |
+| | Prophet (Optimasi Optuna + Penjangkaran Harian) | 45,14 | 59,26 | 1,08 | 0,9198 | Tidak signifikan ($p = 0,6920$) | Terpenuhi ($p = 0,9958$) |
 
 ---
 
-## Project Structure
+## Struktur Proyek
 
 ```text
 GoldCast/
 ├── app/
-│   └── app.py                                   # Single-page Streamlit prototype (ARIMAX(0,1,1) 2-Var + 95% PI)
+│   └── app.py                                 # Prototipe web Streamlit (ARIMAX(0,1,1) 2 Variabel)
 ├── data/
-│   ├── raw_market_data_full.csv                 # Locked raw Yahoo Finance snapshot (<= 2026-11-19)
-│   ├── merged_imputed_data.csv                  # Phase 1 dataset (n = 2,635; forward-fill only)
-│   ├── retraining_stream_post_20260617.csv      # Phase 2 hold-out dataset (n = 109)
-│   ├── hasil_revisi_lengkap.txt                 # Complete reproducible audit report (4-decimal output)
-│   └── *.csv / eda_summary.json                 # Exported EDA, metrics, DM tests, diagnostics, & calibration tables
+│   ├── raw_market_data_full.csv               # Data mentah Yahoo Finance (<= 19 Nov 2026)
+│   ├── merged_imputed_data.csv                # Dataset bersih Fase 1 (n = 2.635; forward-fill)
+│   └── retraining_stream_post_20260617.csv    # Dataset bersih Hold-out Fase 2 (n = 109)
 ├── figures/
-│   ├── eda/                                     # Exploratory time-series, distributions, ACF/PACF, & correlation heatmaps
-│   └── evaluation/                              # Model predictions & dual residual diagnostics plots
+│   ├── eda/                                   # Grafik eksplorasi data, korelasi, dan ACF/PACF
+│   └── evaluation/                            # Grafik prediksi dan diagnostik residual
 ├── models/
-│   └── robust_scaler_80_20.pkl                  # Saved RobustScaler fitted on Phase 1 Train (n = 2,108)
+│   └── robust_scaler_80_20.pkl                # RobustScaler dari Data Latih Fase 1
 ├── notebooks/
-│   ├── 01_EDA_exploratory_data_analysis.ipynb   # Exploratory analysis & train-only prerequisite checks
-│   ├── 02_gold_prediction_pipeline.ipynb        # End-to-end reproducible experiment & Golden Reference verification
-│   └── 03_live_demo_retraining.ipynb            # Live Yahoo Finance expanding-window retraining demo
+│   ├── 01_EDA_exploratory_data_analysis.ipynb # Eksplorasi data dan uji prasyarat (ADF, VIF)
+│   ├── 02_gold_prediction_pipeline.ipynb      # Pipeline pelatihan, walk-forward, dan evaluasi model
+│   └── 03_live_demo_retraining.ipynb          # Demonstrasi pelatihan ulang data pasar terkini
 ├── src/
 │   ├── __init__.py
-│   ├── data_loader.py                           # Yahoo Finance acquisition & trading-day alignment
-│   ├── preprocessing.py                         # Chronological splitting & leakage-free RobustScaler utilities
-│   ├── models_h1.py                             # Unified Naive, ARIMAX/SARIMAX (HAC SE), & Prophet (Anchored/Optuna)
-│   └── evaluation.py                            # Metrics, block bootstrap, CW, DM-HLN+HAC, ARCH-LM, & Kupiec POF
-├── requirements.txt                             # Locked Python 3.12.2 package versions
-├── .gitignore
-└── README.md
+│   ├── data_loader.py                         # Penarikan data Yahoo Finance
+│   ├── preprocessing.py                       # Pembagian data kronologis & RobustScaler
+│   ├── models_h1.py                           # Model Naive, ARIMAX, SARIMAX, Prophet, & Optuna
+│   └── evaluation.py                          # Metrik MAE/RMSE/MAPE/R2, uji DM, DW, & Ljung-Box
+├── requirements.txt                           # Versi pustaka Python terkunci
+└── README.md                                  # Panduan replikasi dan penafian akademis
 ```
 
 ---
 
-## Replication Guide
+## Panduan Menjalankan Proyek
 
-### Environment
+### 1. Lingkungan Komputasi
 
-Tested on **Python 3.12.2** (Windows 11 AMD64) with global random seed **`42`** (NumPy, Optuna TPE sampler, and circular block bootstrap).
+Diuji pada **Python 3.12.2** (Windows 11 AMD64) dengan `random seed = 42`.
 
 ```bash
-git clone [https://github.com/ZebinaJ/GoldCast.git](https://github.com/ZebinaJ/GoldCast.git)
-cd GoldCast
-python -m venv .venv
-.venv\Scripts\activate      # Windows
 pip install -r requirements.txt
 ```
 
-### 1. Reproduce Paper Results
+### 2. Menjalankan Eksperimen Notebook
 
-Run the notebooks sequentially (or run Notebook 2 directly using the locked datasets in `data/`):
+Jalankan notebook secara berurutan dari direktori utama proyek:
 
-1. `notebooks/01_EDA_exploratory_data_analysis.ipynb` - Exploratory analysis and train-only prerequisite diagnostics.
-2. `notebooks/02_gold_prediction_pipeline.ipynb` - Full two-phase walk-forward evaluation, Clark-West and 5-pair Diebold-Mariano (HLN + HAC + Holm-Bonferroni) tests, residual diagnostics (`ARCH-LM(5)`), 95% PI calibration (`Kupiec POF`), sensitivity checks (`dropna` & $\ln(Y_t)$), and automatic assertion checks against all reported numbers in `data/hasil_revisi_lengkap.txt`.
+1. `notebooks/01_EDA_exploratory_data_analysis.ipynb` — Eksplorasi data, korelasi Pearson, uji stasioneritas ADF, dan uji multikolinearitas VIF murni pada data latih.
+2. `notebooks/02_gold_prediction_pipeline.ipynb` — Pelatihan model, evaluasi *walk-forward* Fase 1 dan Fase 2, uji *Diebold-Mariano*, dan diagnostik autokorelasi residual (*Durbin-Watson* dan *Ljung-Box*).
+3. `notebooks/03_live_demo_retraining.ipynb` — Demonstrasi pelatihan ulang model terpilih `ARIMAX(0,1,1)` dua variabel menggunakan data terbaru dari Yahoo Finance.
 
-### 2. Run the Streamlit Prototype
+### 3. Menjalankan Prototipe Aplikasi Web Streamlit
 
 ```bash
 streamlit run app/app.py
 ```
 
-The single-page dashboard loads `ARIMAX(0,1,1)` (`DXY`, `TNX`), displays the latest closing price, conditional $H = 1$ prediction, calibrated empirical 95% prediction interval, and recent walk-forward chart with automatic fallback to local archived data when offline.
+Aplikasi satu halaman akan terbuka di `http://localhost:8501`, menampilkan pilihan sumber data (Yahoo Finance daring maupun arsip penelitian luring), empat kartu ringkasan metrik utama, grafik interaktif Plotly harga aktual terhadap prediksi *walk-forward* `ARIMAX(0,1,1)`, serta keterangan penafian akademis.
 
 ---
 
-## Ethics, Data Availability, and Disclaimer
+## Penafian (*Disclaimer*)
 
-All datasets are publicly available secondary market series retrieved via Yahoo Finance (`GC=F`, `DX-Y.NYB`, `^VIX`, `^TNX`) without human subjects or personal data; institutional ethics approval is not required. Because the evaluation relies on contemporaneous macroeconomic variables (**conditional *nowcasting***) and excludes transaction costs and bid-ask spreads, **all outputs are strictly for academic research purposes and do not constitute financial advice or investment recommendations.**
+Seluruh data berasal dari pasar publik Yahoo Finance (`GC=F`, `DX-Y.NYB`, `^VIX`, `^TNX`). Karena pemodelan menggunakan indikator makroekonomi pada hari yang sama (*nowcasting*) tanpa memperhitungkan biaya transaksi maupun selisih *bid-ask*, **seluruh keluaran proyek ini ditujukan sepenuhnya untuk keperluan akademis dan edukasi, bukan merupakan nasihat keuangan maupun rekomendasi investasi.**
 
-## Author
+## Penulis
 
-**Zebina Jhon**  
-Department of Data Science, Faculty of Technology and Design  
-Universitas Bunda Mulia, Jakarta, Indonesia (2026)
+**Zebina Jhon** (NIM 36230028)  
+Program Studi Sains Data, Fakultas Teknologi dan Desain  
+Universitas Bunda Mulia, Jakarta (2026)

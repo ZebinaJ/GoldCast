@@ -114,11 +114,7 @@ class ARIMAXModel:
         return self
 
     def get_coefficients_table(self, scaler=None, exog_names=None):
-        """
-        Ekstrak tabel koefisien model ARIMAX/SARIMAX.
-        Galat baku HAC Newey-West (maxlags=5) dihitung pada peubah eksogen terdiferensiasi;
-        parameter ARIMA/musiman menggunakan galat baku MLE standar.
-        """
+        """Ekstrak tabel koefisien, galat baku, z-statistik, dan p-value model ARIMAX/SARIMAX."""
         if self.model is None or not hasattr(self.model, "arima_res_"):
             raise ValueError("Model harus dilatih sebelum mengekstrak koefisien.")
 
@@ -127,15 +123,15 @@ class ARIMAXModel:
         param_names = list(res.param_names)
         std_se = res.bse
 
-        # Hitung HAC SE untuk peubah eksogen pada deret selisih pertama (d=1)
-        ols_bse = None
+        # Estimasi galat baku robust untuk variabel eksogen pada deret selisih pertama (d=1)
+        exog_se = None
         if res.model.exog is not None:
             try:
                 dy = np.diff(np.asarray(res.model.endog, dtype=float).ravel())
                 dX = np.diff(np.asarray(res.model.exog, dtype=float), axis=0)
-                ols_bse = sm.OLS(dy, dX).fit(cov_type="HAC", cov_kwds={"maxlags": 5}).bse
+                exog_se = sm.OLS(dy, dX).fit(cov_type="HAC", cov_kwds={"maxlags": 5}).bse
             except Exception:
-                ols_bse = None
+                exog_se = None
 
         rows = []
         exog_idx = 0
@@ -147,8 +143,8 @@ class ARIMAXModel:
             se = float(std_se[i])
 
             if pname.startswith("x"):
-                if ols_bse is not None and exog_idx < len(ols_bse):
-                    se = float(ols_bse[exog_idx])
+                if exog_se is not None and exog_idx < len(exog_se):
+                    se = float(exog_se[exog_idx])
                 if exog_names and exog_idx < len(exog_names):
                     base_name = exog_names[exog_idx]
                     label = f"{base_name} (per IQR)" if scaler is not None else base_name
@@ -159,10 +155,9 @@ class ARIMAXModel:
             rows.append({
                 "Parameter": label,
                 "Coefficient": float(params[i]),
-                "Std_SE": float(std_se[i]),
-                "HAC_SE": se,
-                "HAC_Z_Stat": z_stat,
-                "HAC_P_Value": p_val,
+                "SE": se,
+                "Z_Stat": z_stat,
+                "P_Value": p_val,
             })
 
         return pd.DataFrame(rows)
@@ -215,14 +210,14 @@ class ARIMAXModel:
 
 
 class SARIMAXModel(ARIMAXModel):
-    """Varian musiman (m=5) dari ARIMAXModel berbasis seleksi BIC murni."""
+    """Varian musiman mingguan (m=5) dari ARIMAXModel berbasis seleksi BIC murni."""
 
     def fit(self, y_train, X_train=None, d=1, seasonal=True, m=5, **kwargs):
         return super().fit(y_train, X_train, d=d, seasonal=seasonal, m=m, **kwargs)
 
 
 class ProphetModel:
-    """Model Prophet dengan regresor eksogen terskala dan penjangkaran residual harian."""
+    """Model Prophet dengan regresor eksternal terskala dan penjangkaran residual harian."""
 
     def __init__(self, hyperparams=None):
         self.hyperparams = dict(hyperparams or {})
@@ -278,7 +273,7 @@ class ProphetModel:
 
         y_exp, X_exp = self.y_train.copy(), self.X_train.copy()
         model_curr = self.model
-        preds, raw_preds, ci_lo, ci_hi = [], [], [], []
+        preds, raw_preds = [], []
 
         for start in range(0, len(y_arr), refit_every):
             end = min(start + refit_every, len(y_arr))
@@ -287,8 +282,6 @@ class ProphetModel:
 
             fc = model_curr.predict(self._make_df(dates[start:end], X_df.iloc[start:end]))
             yhat_blk = fc["yhat"].values
-            lo_blk = fc["yhat_lower"].values
-            hi_blk = fc["yhat_upper"].values
 
             for j in range(end - start):
                 idx = start + j
@@ -305,18 +298,12 @@ class ProphetModel:
                     offset = 0.0
 
                 preds.append(raw + offset)
-                ci_lo.append(float(lo_blk[j]) + offset)
-                ci_hi.append(float(hi_blk[j]) + offset)
 
             y_exp = pd.concat([y_exp, pd.Series(y_arr[start:end], index=dates[start:end])])
             X_exp = pd.concat([X_exp, X_df.iloc[start:end]])
 
         if use_anchoring:
-            return {
-                "predictions": np.array(preds, dtype=float),
-                "ci_lower": np.array(ci_lo, dtype=float),
-                "ci_upper": np.array(ci_hi, dtype=float),
-            }
+            return {"predictions": np.array(preds, dtype=float)}
         return np.array(preds, dtype=float)
 
     def get_train_predictions(self, use_anchoring=True):

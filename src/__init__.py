@@ -1,7 +1,7 @@
 """
-src package for GoldCast Contemporaneous Project
-Contains modules for data loading, preprocessing, modeling, evaluation, and real-time prediction.
+Paket modul inti proyek GoldCast.
+Berisi modul penarikan data, pra-pemrosesan, pemodelan nowcasting H=1, dan evaluasi.
 """
 
-__version__ = "1.0.0"
-__author__ = "GoldCast Team"
+__version__ = "2.0.0"
+__author__ = "Zebina Jhon"

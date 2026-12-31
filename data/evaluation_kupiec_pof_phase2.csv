@@ -1,4 +1,0 @@
-Model,observed_coverage,expected_coverage,n_covered,n_total,LR_statistic,p_value,is_well_calibrated,interpretation
-ARIMAX (3-Var),0.9357798165137615,0.95,102,109,0.4274415556285307,0.5132470156038836,True,Well-calibrated (coverage matches nominal level)
-ARIMAX (2-Var),0.9357798165137615,0.95,102,109,0.4274415556285307,0.5132470156038836,True,Well-calibrated (coverage matches nominal level)
-Prophet (Anchored),0.926605504587156,0.95,101,109,1.1045325860075241,0.2932735386059778,True,Well-calibrated (coverage matches nominal level)

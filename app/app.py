@@ -1,7 +1,7 @@
 """
 GoldCast — Prototipe Prediksi Harga Emas Harian (H=1)
 Model Terpilih: ARIMAX(0,1,1) tanpa drift dengan 2 Variabel Independen Kontemporer (DXY & TNX)
-Kerangka: Prediksi bersyarat (nowcasting) dilengkapi selang prediksi empiris 95%.
+Kerangka: Prediksi bersyarat (nowcasting).
 """
 
 import warnings
@@ -55,22 +55,6 @@ def muat_data_lokal():
         df_gabung = df_p1.copy()
 
     return df_p1, df_gabung
-
-
-@st.cache_data(show_spinner=False)
-def muat_kuantil_pi95():
-    """Memuat kuantil empiris 95% (persentil 2,5 & 97,5) terkalibrasi dari Uji Fase 1."""
-    pi_path = DATA_DIR / "evaluation_picp_mpiw_phase2_holdout.csv"
-    if pi_path.exists():
-        try:
-            df_pi = pd.read_csv(pi_path, index_col="Model")
-            if "ARIMAX (2-Var)" in df_pi.index:
-                q_lo = float(df_pi.loc["ARIMAX (2-Var)", "Q2.5_%"])
-                q_hi = float(df_pi.loc["ARIMAX (2-Var)", "Q97.5_%"])
-                return q_lo, q_hi
-        except Exception:
-            pass
-    return None, None
 
 
 def _ambil_close(df_yf):
@@ -185,7 +169,7 @@ def latih_dan_hitung_riwayat(_df_p1, _df_aktif, kunci_cache):
 st.title("GoldCast — Prediksi Harga Emas Harian (H=1)")
 st.caption(
     "Model terpilih: ARIMAX(0,1,1) tanpa drift berbasis 2 variabel makroekonomi kontemporer "
-    "(DXY dan TNX) dengan skema prediksi bersyarat (nowcasting) dan selang prediksi empiris 95%."
+    "(DXY dan TNX) dengan skema prediksi bersyarat (nowcasting)."
 )
 
 df_p1, df_lokal = muat_data_lokal()
@@ -231,15 +215,6 @@ prediksi_h1 = float(
     np.asarray(model_arimax.forecast(steps=1, exog=scaler.transform(X_baru))).ravel()[0]
 )
 
-# Selang Prediksi Empiris 95% (kuantil galat relatif terkalibrasi dari Uji Fase 1)
-q_lo, q_hi = muat_kuantil_pi95()
-if q_lo is None or q_hi is None:
-    rel_err = ((df_wf["Harga_Aktual"] - df_wf["Prediksi_ARIMAX"]) / df_wf["Prediksi_ARIMAX"]) * 100.0
-    q_lo, q_hi = float(np.percentile(rel_err, 2.5)), float(np.percentile(rel_err, 97.5))
-
-pi_bawah = prediksi_h1 * (1.0 + q_lo / 100.0)
-pi_atas = prediksi_h1 * (1.0 + q_hi / 100.0)
-
 harga_terakhir = float(df_aktif["Price"].iloc[-1])
 selisih_usd = prediksi_h1 - harga_terakhir
 selisih_pct = (selisih_usd / harga_terakhir) * 100.0
@@ -248,8 +223,7 @@ tgl_prediksi = tgl_terakhir + pd.tseries.offsets.BDay(1)
 # --- Info Status Singkat ---
 st.info(
     f"**Sumber:** {status_data} | **Periode Data:** 4 Jan 2016 - {tgl_terakhir.strftime('%d %b %Y')} "
-    f"({len(df_aktif):,} hari kerja) | **Target H=1:** {tgl_prediksi.strftime('%d %B %Y')} "
-    f"| **Selang Empiris 95%:** ${pi_bawah:,.2f} - ${pi_atas:,.2f}"
+    f"({len(df_aktif):,} hari kerja) | **Target H=1:** {tgl_prediksi.strftime('%d %B %Y')}"
 )
 
 # --- Kartu Metrik Utama ---
@@ -263,7 +237,7 @@ col2.metric(
 col3.metric("DXY Terkini", f"{dxy_pakai:.2f}")
 col4.metric("TNX Terkini", f"{tnx_pakai:.2f}%")
 
-# --- Grafik: Harga Aktual vs Prediksi ARIMAX(0,1,1) + Rentang 95% H=1 ---
+# --- Grafik: Harga Aktual vs Prediksi ARIMAX(0,1,1) ---
 df_plot = df_wf.tail(rentang_hari)
 
 x_pred = list(df_plot.index) + [tgl_prediksi]
@@ -290,29 +264,6 @@ fig.add_trace(
         line=dict(color="#2563EB", width=1.9, dash="dash"),
         marker=dict(color="#2563EB", size=ukuran_titik),
         hovertemplate="Prediksi ARIMAX(0,1,1): $%{y:,.2f}<extra></extra>",
-    )
-)
-fig.add_trace(
-    go.Scatter(
-        x=[tgl_prediksi],
-        y=[prediksi_h1],
-        mode="markers",
-        name="Selang Prediksi 95% (H=1)",
-        marker=dict(color="#2563EB", size=9),
-        error_y=dict(
-            type="data",
-            symmetric=False,
-            array=[pi_atas - prediksi_h1],
-            arrayminus=[prediksi_h1 - pi_bawah],
-            color="rgba(37, 99, 235, 0.55)",
-            thickness=2.5,
-            width=8,
-        ),
-        hovertemplate=(
-            f"Prediksi H=1: ${prediksi_h1:,.2f}<br>"
-            f"Batas Atas 95%: ${pi_atas:,.2f}<br>"
-            f"Batas Bawah 95%: ${pi_bawah:,.2f}<extra></extra>"
-        ),
     )
 )
 fig.update_layout(

@@ -1,6 +1,6 @@
-Model_1,Model_2,DM_HLN,p_raw,p_Holm,Sig_Holm
-ARIMAX (3-Var),Naive,-3.8041681334658426,<0.001,<0.001,Yes
-ARIMAX (2-Var),Naive,-3.7190958952922184,<0.001,<0.001,Yes
-ARIMAX (3-Var),ARIMAX (2-Var),-0.12364627141594259,0.9016,1.0000,No
-Prophet (Anchored),Naive,-0.14847424496097672,0.8820,1.0000,No
-Prophet (Anchored),ARIMAX (3-Var),1.0508275451668279,0.2938,0.8815,No
+Model_1,Model_2,DM_Stat,p_value,Status
+"ARIMAX(0,1,1) 3 Variabel",Naive Baseline,-3.8041681334658426,<0.001,Signifikan
+"ARIMAX(0,1,1) 2 Variabel",Naive Baseline,-3.7190958952922184,<0.001,Signifikan
+"ARIMAX(0,1,1) 3 Variabel","ARIMAX(0,1,1) 2 Variabel",-0.12364627141594259,0.9016,Tidak Signifikan
+Prophet,Naive Baseline,-0.14847424496097672,0.8820,Tidak Signifikan
+Prophet,"ARIMAX(0,1,1) 3 Variabel",1.0508275451668279,0.2938,Tidak Signifikan
